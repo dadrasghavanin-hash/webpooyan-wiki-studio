@@ -1,0 +1,13 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import pg from "pg";
+import { documentInputSchema } from "@webpooyan/contracts";
+const {Pool}=pg; const app=express(); app.use(cors({origin:process.env.CORS_ORIGIN?.split(",")??true})); app.use(express.json({limit:"1mb"}));
+const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="true"?{rejectUnauthorized:false}:undefined}):null;
+app.get("/health",async(_req,res)=>{try{if(pool)await pool.query("SELECT 1");res.json({status:"ok",database:pool?"connected":"not_configured",version:"0.1.0"});}catch{res.status(503).json({status:"degraded",database:"unavailable"});}});
+app.get("/api/documents",async(_req,res)=>{if(!pool)return res.status(503).json({error:"DATABASE_NOT_CONFIGURED"});try{const r=await pool.query("SELECT id,parent_id,title,slug,kind,summary,tags,status,created_at,updated_at FROM documents ORDER BY title");res.json(r.rows);}catch{res.status(500).json({error:"DATABASE_ERROR"});}});
+app.post("/api/documents",async(req,res)=>{if(!pool)return res.status(503).json({error:"DATABASE_NOT_CONFIGURED"});const parsed=documentInputSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"VALIDATION_ERROR",details:parsed.error.flatten()});const d=parsed.data;try{const r=await pool.query("INSERT INTO documents(parent_id,title,slug,kind,summary,schema_json,content_json,tags) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",[d.parentId??null,d.title,d.slug,d.kind,d.summary,d.schema,d.content,d.tags]);await pool.query("INSERT INTO audit_events(action,entity_type,entity_id,details) VALUES('created','document',$1,$2)",[r.rows[0].id,{title:d.title}]);res.status(201).json(r.rows[0]);}catch(e){res.status(409).json({error:"CREATE_FAILED",message:e instanceof Error?e.message:"Unknown error"});}});
+app.get("/api/documents/:id/revisions",async(req,res)=>{if(!pool)return res.status(503).json({error:"DATABASE_NOT_CONFIGURED"});const r=await pool.query("SELECT id,revision,title,change_summary,created_at FROM document_revisions WHERE document_id=$1 ORDER BY revision DESC",[req.params.id]);res.json(r.rows);});
+app.get("/api/documents/:id/relations",async(req,res)=>{if(!pool)return res.status(503).json({error:"DATABASE_NOT_CONFIGURED"});const r=await pool.query("SELECT r.id,r.relation_type,r.label,d.id AS target_id,d.title AS target_title FROM document_relations r JOIN documents d ON d.id=r.target_id WHERE r.source_id=$1",[req.params.id]);res.json(r.rows);});
+const port=Number(process.env.PORT??4000);app.listen(port,()=>console.log(`Webpooyan API listening on ${port}`));
