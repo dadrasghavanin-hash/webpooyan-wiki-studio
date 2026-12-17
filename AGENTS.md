@@ -1,0 +1,3 @@
+# Agent instructions
+
+Preserve the Persian RTL UI, generic schema-driven model, stable IDs, version history and document graph. Do not hard-code forms as the core document type. All human and future MCP writes must respect authorization, validation and revision tracking. Expected specifications must not be silently overwritten by observed DB/API/code changes. No credentials in Git, no service_role key in the browser, no deployment of the legacy unauthenticated API. Use a private test dataset. Keep tests and deployment guide aligned. Current private pilot uses Supabase Data API and native fetch; future complex validators/MCP may use Edge Functions or a dedicated service. Avoid paid resources without user approval.
