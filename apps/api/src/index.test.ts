@@ -1,0 +1,3 @@
+import { describe,it,expect } from "vitest";
+import { documentInputSchema } from "@webpooyan/contracts";
+describe("document input contract",()=>{it("accepts a generic document",()=>{expect(documentInputSchema.safeParse({title:"API",slug:"api",kind:"document"}).success).toBe(true)});it("rejects an invalid slug",()=>{expect(documentInputSchema.safeParse({title:"API",slug:"Bad Slug",kind:"document"}).success).toBe(false)});it("supports generic JSON schema and content",()=>{const r=documentInputSchema.safeParse({title:"Form",slug:"form",schema:{fields:[{name:"email",type:"string"}]},content:{endpoint:"/users"}});expect(r.success).toBe(true)});});
